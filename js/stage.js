@@ -91,10 +91,11 @@
     onChange(fn) { this.fns.push(fn); }
     async nearest(ll, radius = 60) {
       const key = ll.lat.toFixed(5) + ',' + ll.lng.toFixed(5); if (this.cache[key]) return this.cache[key];
-      for (const r of [radius, radius * 3]) {
+      for (const r of [radius, radius * 3, 500]) {
         const a = Geo.offset(ll, -r, -r), b = Geo.offset(ll, r, r);
         const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(this.token)}&fields=id,computed_geometry,geometry,is_pano,captured_at&bbox=${a.lng},${a.lat},${b.lng},${b.lat}&limit=200`;
-        const res = await fetch(url); if (!res.ok) throw new Error('graph ' + res.status);
+        let res; try { res = await fetch(url); } catch (e) { throw new Error('Graph API: ' + e.message); }
+        if (!res.ok) { let b = ''; try { b = (await res.text()).slice(0, 160); } catch (e) { } throw new Error('Graph API ' + res.status + ' ' + b); }
         const js = await res.json(); const list = (js.data || []).map(d => { const c = (d.computed_geometry || d.geometry).coordinates; const p = { lng: c[0], lat: c[1] }; return { id: d.id, p, pano: d.is_pano, dist: Geo.dist(ll, p), t: d.captured_at || 0 }; });
         if (!list.length) continue;
         // prefer 360° photos, then closeness, then newer
@@ -102,12 +103,12 @@
         const best = list.find(x => x.pano && x.dist < r) || list.sort((x, y) => x.dist - y.dist)[0];
         return (this.cache[key] = best);
       }
-      return null;
+      throw new Error('no imagery within 500 m');
     }
     async show(target) {
       const n = target.imageId ? { id: target.imageId } : await this.nearest(target.lngLat);
       if (!n) return false;
-      await this.viewer.moveTo(n.id);
+      try { await this.viewer.moveTo(n.id); } catch (e) { throw new Error('moveTo ' + n.id + ': ' + e.message); }
       return true;
     }
     pov() { return { bearing: this.pv.bearing, tilt: this.pv.tilt, fov: this.fov, pos: this.cam }; }

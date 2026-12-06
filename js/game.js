@@ -30,8 +30,8 @@ const svg = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}">${IC[n] ||
 /* ---------- stages ---------- */
 let token = (window.CLUESCAPE_CONFIG && CLUESCAPE_CONFIG.mapillaryToken) || store.get(TOK) || '';
 const sketch = new Stages.SketchStage($('#sketch'));
-let street = null, inStreet = false;
-function makeStreet() { if (street || !token || !window.mapillary) return; try { street = new Stages.StreetStage($('#street'), token); street.onChange(onView); } catch (e) { console.warn(e); street = null; } }
+let street = null, inStreet = false, lastErr = '';
+function makeStreet() { if (street || !token) return; if (!window.mapillary) { lastErr = 'mapillary.js not loaded'; return; } try { street = new Stages.StreetStage($('#street'), token); street.onChange(onView); } catch (e) { console.warn(e); lastErr = 'viewer: ' + e.message; street = null; } }
 sketch.onChange(onView);
 const nodeById = Object.fromEntries(C.nodes.map(n => [n.id, n]));
 const evById = Object.fromEntries(C.evidence.map(e => [e.id, e]));
@@ -39,7 +39,7 @@ const pById = Object.fromEntries(C.people.map(p => [p.id, p]));
 const nominal = n => G.offset(C.center, n.pos[0], n.pos[1]);
 async function realPos(n) {
   if (n._real) return n._real;
-  if (street) { try { const r = await street.nearest(nominal(n)); if (r) { n._img = r.id; return (n._real = r.p); } } catch (e) { console.warn(e); } }
+  if (street) { try { const r = await street.nearest(nominal(n)); if (r) { n._img = r.id; return (n._real = r.p); } } catch (e) { console.warn(e); lastErr = e.message; return nominal(n); } }
   return (n._real = nominal(n));
 }
 const stage = () => inStreet ? street : sketch;
@@ -109,7 +109,7 @@ async function goTo(id) {
     await sketch.show({ kind: 'room', bearing: 10, palette: { shop: 0, office: 1, cafe: 2 }[n.room] });
   } else {
     let ok = false;
-    if (street) { street.unhide(); sketch.hide(); try { const rp = await realPos(n); ok = await street.show({ lngLat: rp, imageId: n._img }); } catch (e) { console.warn(e); } if (!ok) toast(t('imgFail')); }
+    if (street) { street.unhide(); sketch.hide(); try { const rp = await realPos(n); ok = await street.show({ lngLat: rp, imageId: n._img }); } catch (e) { console.warn(e); lastErr = e.message; } if (!ok) toast(t('imgFail') + (lastErr ? ' [' + lastErr + ']' : '')); }
     inStreet = ok;
     if (!ok) { if (street) street.hide(); sketch.unhide(); const rp = await realPos(n); const nx = C.links.find(l => l[0] === id); const br = nx ? G.bearing(rp, await realPos(nodeById[nx[1]])) : 0; await sketch.show({ kind: 'street', lngLat: rp, bearing: br }); }
   }
@@ -121,7 +121,7 @@ function updHud() {
   const nf = Object.keys(S.found).length; const b = $('#dock [data-k=evidence] .badge'); if (b) b.textContent = nf + '/' + C.evidence.length;
 }
 let descT; function showDesc(s) { const d = $('#nodesc'); d.textContent = s; d.style.opacity = 1; clearTimeout(descT); descT = setTimeout(() => d.style.opacity = 0, 6000); }
-let toastT; function toast(s) { const el = $('#toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
+let toastT; function toast(s) { const el = $('#toast'); el.textContent = s; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 7000); }
 
 /* ---------- evidence ---------- */
 function addFacts(ids) { let n = 0; (ids || []).forEach(f => { if (!S.facts[f]) { S.facts[f] = 1; n++; } }); return n; }
@@ -323,7 +323,7 @@ function finish(sel) {
 /* ---------- menu ---------- */
 $('#menuBtn').onclick = () => {
   modal(`<div class="modal-h"><h2>${esc(t('menu'))}</h2><button class="ibtn" data-close>${svg('arrow').replace('<svg', '<svg style="transform:rotate(-90deg)"')}</button></div>
-  <h3>${esc(t('briefing'))}</h3><p>${esc(L(C.briefing))}</p><p class="muted small">${esc(t('lookAround'))}</p>${inStreet ? '' : `<p class="muted small">${esc(t('offline'))}</p>`}
+  <h3>${esc(t('briefing'))}</h3><p>${esc(L(C.briefing))}</p><p class="muted small">${esc(t('lookAround'))}</p>${inStreet ? '' : `<p class="muted small">${esc(t('offline'))}${lastErr ? '<br>' + esc(lastErr) : ''}</p>`}
   <div class="row"><button id="mLang">${esc(t('lang'))}</button><button id="mSave">${esc(t('save'))}</button><button id="mHome">${esc(t('home'))}</button></div>`);
   $('#mLang').onclick = () => { S.lang = prefs.lang = lang() === 'hu' ? 'en' : 'hu'; store.set('cluescape.prefs', prefs); save(); $('#modal').hidden = true; applyLang(); buildDock(); buildMarkers(); updHud(); };
   $('#mSave').onclick = () => { save(); toast(t('saved')); };

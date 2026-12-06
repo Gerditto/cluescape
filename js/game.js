@@ -31,7 +31,9 @@ const svg = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}">${IC[n] ||
 let token = (window.CLUESCAPE_CONFIG && CLUESCAPE_CONFIG.mapillaryToken) || store.get(TOK) || '';
 const sketch = new Stages.SketchStage($('#sketch'));
 let street = null, inStreet = false, lastErr = '';
-function makeStreet() { if (street || !token) return; if (!window.mapillary) { lastErr = 'mapillary.js not loaded'; return; } try { street = new Stages.StreetStage($('#street'), token); street.onChange(onView); } catch (e) { console.warn(e); lastErr = 'viewer: ' + e.message; street = null; } }
+const gKey = (window.CLUESCAPE_CONFIG && CLUESCAPE_CONFIG.googleMapsKey) || params.get('gkey') || '';
+function loadGoogle() { return new Promise((res, rej) => { if (window.google && google.maps && google.maps.StreetViewPanorama) return res(); window.__gmReady = res; window.gm_authFailure = () => { window.__gmAuthFailed = true; lastErr = 'Google API key rejected (gm_authFailure)'; toast(lastErr); }; const sc = document.createElement('script'); sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(gKey)}&v=weekly&callback=__gmReady&language=${lang()}`; sc.async = true; sc.onerror = () => rej(new Error('Google Maps script failed to load')); document.head.appendChild(sc); }); }
+async function makeStreet() { if (street) return; if (gKey) { try { await loadGoogle(); street = new Stages.GoogleStage($('#street')); street.onChange(onView); } catch (e) { console.warn(e); lastErr = e.message; street = null; } return; } if (!token) return; if (!window.mapillary) { lastErr = 'mapillary.js not loaded'; return; } try { street = new Stages.StreetStage($('#street'), token); street.onChange(onView); } catch (e) { console.warn(e); lastErr = 'viewer: ' + e.message; street = null; } }
 sketch.onChange(onView);
 const nodeById = Object.fromEntries(C.nodes.map(n => [n.id, n]));
 const evById = Object.fromEntries(C.evidence.map(e => [e.id, e]));
@@ -109,7 +111,7 @@ async function goTo(id) {
     await sketch.show({ kind: 'room', bearing: 10, palette: { shop: 0, office: 1, cafe: 2 }[n.room] });
   } else {
     let ok = false;
-    if (street) { street.unhide(); sketch.hide(); try { const rp = await realPos(n); ok = await street.show({ lngLat: rp, imageId: n._img }); } catch (e) { console.warn(e); lastErr = e.message; } if (!ok) toast(t('imgFail') + (lastErr ? ' [' + lastErr + ']' : '')); }
+    if (street) { street.unhide(); sketch.hide(); try { const rp = await realPos(n); const nx = C.links.find(l => l[0] === id && nodeById[l[1]].kind === 'street') || C.links.find(l => l[1] === id); let br = null; if (nx) { const o = nodeById[nx[0] === id ? nx[1] : nx[0]]; br = G.bearing(rp, await realPos(o)); } ok = await street.show({ lngLat: rp, imageId: n._img, bearing: br }); } catch (e) { console.warn(e); lastErr = e.message; } if (!ok) toast(t('imgFail') + (lastErr ? ' [' + lastErr + ']' : '')); }
     inStreet = ok;
     if (!ok) { if (street) street.hide(); sketch.unhide(); const rp = await realPos(n); const nx = C.links.find(l => l[0] === id); const br = nx ? G.bearing(rp, await realPos(nodeById[nx[1]])) : 0; await sketch.show({ kind: 'street', lngLat: rp, bearing: br }); }
   }
@@ -339,7 +341,7 @@ if (EDIT) {
   addEventListener('click', async e => {
     if (!S || !target(e)) return; const n = nodeById[S.node]; let out;
     if (n.kind === 'room' || !inStreet) { const st = sketch.pov(), f = sketch.focal(); const br = (st.bearing + Math.atan((e.clientX - innerWidth / 2) / f) * 180 / Math.PI + 360) % 360, tl = st.tilt - Math.atan((e.clientY - innerHeight / 2) / f) * 180 / Math.PI; out = `at:'${n.id}', off:[${br.toFixed(0)}, ${tl.toFixed(0)}]`; }
-    else { const ll = await street.viewer.unproject([e.clientX, e.clientY]); if (!ll) return; const b = n._real, dx = G.dist(b, { lat: b.lat, lng: ll.lng }) * Math.sign(ll.lng - b.lng), dy = G.dist(b, { lat: ll.lat, lng: b.lng }) * Math.sign(ll.lat - b.lat); out = `at:'${n.id}', off:[${dx.toFixed(1)}, ${dy.toFixed(1)}]`; }
+    else { const ll = await street.unproject(e.clientX, e.clientY); if (!ll) return; const b = n._real, dx = G.dist(b, { lat: b.lat, lng: ll.lng }) * Math.sign(ll.lng - b.lng), dy = G.dist(b, { lat: ll.lat, lng: b.lng }) * Math.sign(ll.lat - b.lat); out = `at:'${n.id}', off:[${dx.toFixed(1)}, ${dy.toFixed(1)}]`; }
     $('#edOut').textContent = out;
   }, true);
   bar.querySelector('#edCopy').onclick = () => navigator.clipboard.writeText($('#edOut').textContent).then(() => toast(t('copied'))).catch(() => { });
@@ -355,13 +357,13 @@ function applyLang() {
   $('#cases').innerHTML = modes.map(([k, on]) => `<button class="case ${on ? 'on' : ''}" ${on ? '' : 'disabled'}><small class="muted">${esc(t(k))}</small><b>${on ? esc(L(C.title)) : esc(t('soon'))}</b><small>${on ? esc(L(C.tagline)) : ''}</small></button>`).join('');
   $('#diffs').innerHTML = ['easy', 'normal', 'hard'].map(d => `<button data-d="${d}" class="${prefs.diff === d ? 'on' : ''}" title="${esc(t('diff' + d[0].toUpperCase() + d.slice(1)))}">${esc(t(d))}</button>`).join('') + `<span class="muted small" style="flex-basis:100%">${esc(t('diff' + prefs.diff[0].toUpperCase() + prefs.diff.slice(1)))}</span>`;
 }
-function showTitle() { $('#title').hidden = false; $('#hud').hidden = true; $('#dock').hidden = true; closeSheet(); $('#contBtn').hidden = !(store.get(KEY) && !store.get(KEY).solved); $('#tokenIn').value = token; applyLang(); }
+function showTitle() { $('#title').hidden = false; $('#hud').hidden = true; $('#dock').hidden = true; closeSheet(); $('#contBtn').hidden = !(store.get(KEY) && !store.get(KEY).solved); $('#tokenIn').value = token; document.querySelector('.tokenbox').hidden = !!gKey; applyLang(); }
 document.querySelectorAll('.langs button').forEach(b => b.onclick = () => { prefs.lang = b.dataset.lang; if (S) S.lang = prefs.lang; store.set('cluescape.prefs', prefs); applyLang(); });
 $('#diffs').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { prefs.diff = b.dataset.d; store.set('cluescape.prefs', prefs); applyLang(); } };
 $('#tokenForm').onsubmit = e => { e.preventDefault(); token = $('#tokenIn').value.trim(); store.set(TOK, token); toast(t('saved')); if (token && !street) makeStreet(); };
 async function begin(newGame) {
   if (newGame) { S = fresh(prefs.lang, prefs.diff); C.facts.forEach(f => { if (f.start) S.facts[f.id] = 1; }); save(); } else S = store.get(KEY);
-  makeStreet(); document.body.className = 'diff-' + S.diff;
+  await makeStreet(); document.body.className = 'diff-' + S.diff;
   $('#title').hidden = true; $('#hud').hidden = false; $('#dock').hidden = false; buildDock();
   await goTo(S.node);
   if (newGame) modal(`<div class="modal-h"><h2>${esc(L(C.title))}</h2></div><p class="muted small">${esc(L(C.street))}</p><p>${esc(L(C.briefing))}</p><p class="muted small">${esc(t('lookAround'))}</p><button class="primary" data-close>${esc(t('start'))}</button>`);

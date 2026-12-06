@@ -125,8 +125,65 @@
       const d = Math.max(0.5, Geo.dist(this.cam, p)), f = (this.el.clientHeight / 2) / Math.tan(toRad(this.fov / 2));
       return { x: px[0], y: px[1] - h * f / d, d, f };
     }
+    unproject(x, y) { return this.viewer.unproject([x, y]); }
     hide() { this.el.style.visibility = 'hidden'; }
     unhide() { this.el.style.visibility = ''; this.viewer.resize(); }
   }
-  window.Stages = { SketchStage, StreetStage, Geo };
+
+  /* ---------- Real street imagery via Google Street View (Maps JavaScript API) ---------- */
+  class GoogleStage {
+    constructor(el) {
+      this.el = el; this.fns = []; this.cache = {}; this.cam = null; this.camH = 2.5;
+      this.sv = new google.maps.StreetViewService();
+      this.pano = new google.maps.StreetViewPanorama(el, { addressControl: false, fullscreenControl: false, zoomControl: false, panControl: false, motionTracking: false, motionTrackingControl: false, showRoadLabels: false, linksControl: true, clickToGo: true, enableCloseButton: false, visible: true });
+      const upd = () => { const p = this.pano.getPosition(); if (p) this.cam = { lat: p.lat(), lng: p.lng() }; this.fns.forEach(f => f()); };
+      ['pov_changed', 'position_changed', 'zoom_changed', 'pano_changed'].forEach(e => this.pano.addListener(e, upd));
+      addEventListener('resize', upd);
+    }
+    onChange(fn) { this.fns.push(fn); }
+    async nearest(ll) {
+      const key = ll.lat.toFixed(5) + ',' + ll.lng.toFixed(5); if (this.cache[key]) return this.cache[key];
+      let last = null;
+      for (const radius of [30, 80, 200]) {
+        try {
+          if (window.__gmAuthFailed) throw new Error('Google API key rejected');
+          const { data } = await Promise.race([this.sv.getPanorama({ location: ll, radius, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] }), new Promise((_, rj) => setTimeout(() => rj(new Error(window.__gmAuthFailed ? 'Google API key rejected' : 'timeout')), 7000))]);
+          const l = data.location; return (this.cache[key] = { id: l.pano, p: { lat: l.latLng.lat(), lng: l.latLng.lng() }, dist: Geo.dist(ll, { lat: l.latLng.lat(), lng: l.latLng.lng() }) });
+        } catch (e) { last = e; if (window.__gmAuthFailed) break; }
+      }
+      throw new Error('Street View: ' + (last && (last.code || last.message) || 'no panorama'));
+    }
+    async show(target) {
+      const n = target.imageId ? { id: target.imageId } : await this.nearest(target.lngLat);
+      this.pano.setPano(n.id);
+      if (target.bearing != null) this.pano.setPov({ heading: target.bearing, pitch: -8 });
+      this.pano.setZoom(1);
+      await new Promise(r => { const l = this.pano.addListener('status_changed', () => { l.remove(); r(); }); setTimeout(r, 4000); });
+      if (this.pano.getStatus() !== 'OK') throw new Error('Street View status ' + this.pano.getStatus());
+      const p = this.pano.getPosition(); if (p) this.cam = { lat: p.lat(), lng: p.lng() };
+      this.fns.forEach(f => f());
+      return true;
+    }
+    hfov() { return 180 / Math.pow(2, this.pano.getZoom() || 1); }
+    focal() { return (this.el.clientWidth / 2) / Math.tan(toRad(Math.min(170, this.hfov()) / 2)); }
+    pov() { const v = this.pano.getPov(); const f = this.focal(); return { bearing: v.heading, tilt: v.pitch, fov: toDeg(2 * Math.atan((this.el.clientHeight / 2) / f)), pos: this.cam }; }
+    zoom(k) { const z = this.pano.getZoom() || 1; this.pano.setZoom(Math.max(0, Math.min(4, z + (k < 1 ? 0.5 : -0.5)))); }
+    async project(p, h = 0) {
+      if (p.lat == null || !this.cam) return null;
+      const v = this.pano.getPov(), W = this.el.clientWidth, H = this.el.clientHeight, f = this.focal();
+      const d = Math.max(0.5, Geo.dist(this.cam, p)), br = Geo.bearing(this.cam, p), el = toDeg(Math.atan2(h - this.camH, d));
+      const db = ((br - v.heading + 540) % 360) - 180; if (Math.abs(db) > 85) return null;
+      const x = W / 2 + Math.tan(toRad(db)) * f, y = H / 2 - Math.tan(toRad(el - v.pitch)) * f / Math.cos(toRad(db));
+      return { x, y, d, f };
+    }
+    async unproject(x, y) {
+      const v = this.pano.getPov(), W = this.el.clientWidth, H = this.el.clientHeight, f = this.focal();
+      const db = toDeg(Math.atan((x - W / 2) / f)), el = v.pitch + toDeg(Math.atan(-(y - H / 2) * Math.cos(toRad(db)) / f));
+      if (el >= -1) return null; const d = this.camH / Math.tan(toRad(-el)), br = toRad(v.heading + db);
+      return Geo.offset(this.cam, Math.sin(br) * d, Math.cos(br) * d);
+    }
+    hide() { this.el.style.visibility = 'hidden'; }
+    unhide() { this.el.style.visibility = ''; google.maps.event.trigger(this.pano, 'resize'); }
+  }
+  window.Stages = { SketchStage, StreetStage, GoogleStage, Geo };
 })();

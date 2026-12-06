@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ClueScape diagnosztika</title>
+<style>body{background:#111;color:#eee;font:14px/1.4 ui-monospace,Menlo,monospace;padding:12px}pre{white-space:pre-wrap;word-break:break-all;background:#000;padding:8px;border-radius:6px}h3{margin:16px 0 4px;font-family:system-ui}</style>
+</head><body>
+<h2 style="font-family:system-ui">ClueScape – Mapillary diagnosztika</h2>
+<p style="font-family:system-ui">Készíts képernyőfotót az egész oldalról (görgess le a végéig), és küldd el.</p>
+<div id="out"></div>
+<script src="js/config.js"></script>
+<script src="vendor/mapillary.js"></script>
+<script>
+(async () => {
+  const out = document.getElementById('out');
+  const log = (t, s) => { out.insertAdjacentHTML('beforeend', `<h3>${t}</h3><pre></pre>`); out.lastElementChild.textContent = String(s).slice(0, 700); };
+  const tok = (window.CLUESCAPE_CONFIG || {}).mapillaryToken || '';
+  log('0. token', tok ? tok.slice(0, 8) + '…' + tok.slice(-4) + ' (hossz ' + tok.length + ')' : 'NINCS');
+  log('0b. böngésző', navigator.userAgent);
+  const pts = { 'Kazinczy u.': [47.4972, 19.0630], 'Deák tér': [47.4979, 19.0540] };
+  for (const [name, [lat, lng]] of Object.entries(pts)) {
+    const d = 0.0015, bbox = [lng - d, lat - d, lng + d, lat + d].join(',');
+    for (const [label, url, opt] of [
+      ['query token', `https://graph.mapillary.com/images?access_token=${encodeURIComponent(tok)}&fields=id,computed_geometry,is_pano&bbox=${bbox}&limit=5`, {}],
+      ['header token', `https://graph.mapillary.com/images?fields=id,computed_geometry,is_pano&bbox=${bbox}&limit=5`, { headers: { Authorization: 'OAuth ' + tok } }]
+    ]) {
+      try { const r = await fetch(url, opt); log(`1. ${name} – bbox – ${label}`, r.status + ' ' + await r.text()); }
+      catch (e) { log(`1. ${name} – bbox – ${label}`, 'HIBA: ' + e.message); }
+    }
+  }
+  try {
+    const P = new mapillary.GraphDataProvider({ accessToken: tok });
+    const cell = P.geometry.lngLatToCellId({ lat: 47.4972, lng: 19.0630 });
+    const r = await P.getCoreImages(cell);
+    log('2. S2 cella ' + cell, 'képek: ' + (r.images || []).length + '\n' + JSON.stringify((r.images || []).slice(0, 2)));
+  } catch (e) { log('2. S2 cella', 'HIBA: ' + (e.message || e)); }
+  try { const r = await fetch(`https://graph.mapillary.com/me?access_token=${encodeURIComponent(tok)}&fields=id,username`); log('3. token ellenőrzés (/me)', r.status + ' ' + await r.text()); }
+  catch (e) { log('3. token ellenőrzés', 'HIBA: ' + e.message); }
+  log('kész', new Date().toISOString());
+})();
+</script>
+</body></html>

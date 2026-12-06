@@ -39,6 +39,31 @@
     const [z, x, y] = tile(lat, lng, 14);
     try { const r = await fetch(`https://tiles.mapillary.com/maps/vtp/mly1_public/2/${z}/${x}/${y}?access_token=${encodeURIComponent(tok)}`); const b = await r.arrayBuffer(); log(`5. vektorcsempe ${name} z14`, r.status + ' – ' + b.byteLength + ' bájt'); } catch (e) { log('5. vektorcsempe ' + name, 'HIBA: ' + e.message); }
   }
+  // 6. decode a vector tile (Mapbox Vector Tile protobuf) to get real image ids, then look one up by id
+  function mvt(buf) {
+    const u = new Uint8Array(buf); let pos = 0;
+    const rv = () => { let r = 0, s = 0, b; do { b = u[pos++]; r += (b & 0x7f) * 2 ** s; s += 7; } while (b & 0x80); return r; };
+    const msg = (end, cb) => { while (pos < end) { const k = rv(), f = Math.floor(k / 8), w = k & 7; if (w === 2) { const l = rv(), e = pos + l; cb(f, e); pos = e; } else if (w === 0) cb(f, null, rv()); else if (w === 1) pos += 8; else if (w === 5) pos += 4; } };
+    const layers = [];
+    msg(u.length, (f, e) => { if (f !== 3 || e == null) return; const L = { name: '', keys: [], values: [], feats: [] };
+      msg(e, (f2, e2, v) => {
+        if (f2 === 1) L.name = new TextDecoder().decode(u.subarray(pos, e2));
+        else if (f2 === 3) L.keys.push(new TextDecoder().decode(u.subarray(pos, e2)));
+        else if (f2 === 4) { let val = null; msg(e2, (f3, e3, v3) => { if (f3 === 1) val = new TextDecoder().decode(u.subarray(pos, e3)); else if (f3 === 4 || f3 === 5) val = v3; else if (f3 === 7) val = !!v3; else if (f3 === 6) val = v3; }); L.values.push(val); }
+        else if (f2 === 2 && L.feats.length < 400) { const F = { tags: [] }; msg(e2, (f3, e3, v3) => { if (f3 === 2 && e3 != null) { while (pos < e3) F.tags.push(rv()); } }); L.feats.push(F); }
+      }); layers.push(L); });
+    return layers.map(L => ({ name: L.name, feats: L.feats.map(F => { const o = {}; for (let i = 0; i < F.tags.length; i += 2) o[L.keys[F.tags[i]]] = L.values[F.tags[i + 1]]; return o; }) }));
+  }
+  try {
+    const [z, x, y] = tile(47.4972, 19.0630, 14);
+    const r = await fetch(`https://tiles.mapillary.com/maps/vtp/mly1_public/2/${z}/${x}/${y}?access_token=${encodeURIComponent(tok)}`);
+    const layers = mvt(await r.arrayBuffer());
+    log('6. csempe rétegei', layers.map(l => l.name + ': ' + l.feats.length).join(', '));
+    const img = (layers.find(l => l.name === 'image') || { feats: [] }).feats;
+    log('6b. első kép adatai', JSON.stringify(img.slice(0, 2)));
+    const id = img.length && img[0].id;
+    if (id) { const r2 = await fetch(`https://graph.mapillary.com/${id}?fields=id,is_pano,computed_geometry,thumb_1024_url&access_token=${encodeURIComponent(tok)}`); log('6c. kép lekérése azonosítóval (' + id + ')', r2.status + ' ' + await r2.text()); }
+  } catch (e) { log('6. csempe dekódolás', 'HIBA: ' + e.message); }
   log('kész', new Date().toISOString());
 })();
 </script>

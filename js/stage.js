@@ -82,28 +82,34 @@
   class StreetStage {
     constructor(el, token) {
       this.el = el; this.token = token; this.fns = []; this.cache = {}; this.cam = null; this.fov = 60; this.pv = { bearing: 0, tilt: 0 };
-      this.viewer = new mapillary.Viewer({ accessToken: token, container: el, component: { cover: false, direction: { maxWidth: 260 }, sequence: false, zoom: false, bearing: false, attribution: true, cache: true } });
+      this.provider = new mapillary.GraphDataProvider({ accessToken: token });
+      this.viewer = new mapillary.Viewer({ dataProvider: this.provider, container: el, component: { cover: false, direction: { maxWidth: 260 }, sequence: false, zoom: false, bearing: false, attribution: true, cache: true } });
       const upd = async () => { try { this.pv = await this.viewer.getPointOfView(); this.fov = await this.viewer.getFieldOfView(); } catch (e) { } this.fns.forEach(f => f()); };
       this.viewer.on('pov', upd); this.viewer.on('position', upd); this.viewer.on('fov', upd);
       this.viewer.on('image', ev => { const im = ev.image; this.cam = im.computedLngLat || im.lngLat; this.imageId = im.id; upd(); });
       addEventListener('resize', () => this.viewer.resize());
     }
     onChange(fn) { this.fns.push(fn); }
-    async nearest(ll, radius = 60) {
+    async nearest(ll, radius = 40) {
       const key = ll.lat.toFixed(5) + ',' + ll.lng.toFixed(5); if (this.cache[key]) return this.cache[key];
-      for (const r of [radius, radius * 3, 500]) {
-        const a = Geo.offset(ll, -r, -r), b = Geo.offset(ll, r, r);
-        const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(this.token)}&fields=id,computed_geometry,geometry,is_pano,captured_at&bbox=${a.lng},${a.lat},${b.lng},${b.lat}&limit=200`;
-        let res; try { res = await fetch(url); } catch (e) { throw new Error('Graph API: ' + e.message); }
-        if (!res.ok) { let b = ''; try { b = (await res.text()).slice(0, 160); } catch (e) { } throw new Error('Graph API ' + res.status + ' ' + b); }
-        const js = await res.json(); const list = (js.data || []).map(d => { const c = (d.computed_geometry || d.geometry).coordinates; const p = { lng: c[0], lat: c[1] }; return { id: d.id, p, pano: d.is_pano, dist: Geo.dist(ll, p), t: d.captured_at || 0 }; });
-        if (!list.length) continue;
-        // prefer 360° photos, then closeness, then newer
-        list.sort((x, y) => (y.pano - x.pano) || (x.dist - y.dist) || (y.t - x.t));
-        const best = list.find(x => x.pano && x.dist < r) || list.sort((x, y) => x.dist - y.dist)[0];
+      const P = this.provider, G2 = P.geometry; let firstErr = null;
+      const cells = G2.bboxToCellIds(Geo.offset(ll, -300, -300), Geo.offset(ll, 300, 300)).slice(0, 30);
+      const res = await Promise.all(cells.map(c => P.getCoreImages(c).catch(e => { firstErr = firstErr || e; return { images: [] }; })));
+      const all = [];
+      for (const cr of res) for (const im of (cr.images || [])) { const g = im.computed_geometry || im.geometry; if (!g) continue; all.push({ id: im.id, p: { lat: g.lat, lng: g.lng }, dist: Geo.dist(ll, g) }); }
+      all.sort((a, b) => a.dist - b.dist);
+      for (const r of [radius, radius * 3, 300]) {
+        const top = all.filter(x => x.dist <= r).slice(0, 40);
+        if (!top.length) continue;
+        try {
+          const sp = await P.getSpatialImages(top.map(x => x.id));
+          const info = {}; for (const x of sp) if (x.node) info[x.node_id] = x.node;
+          for (const x of top) { const n = info[x.id] || {}; x.pano = n.camera_type === 'spherical' || n.camera_type === 'equirectangular'; x.t = n.captured_at || 0; }
+        } catch (e) { console.warn(e); }
+        const best = top.find(x => x.pano && x.dist < Math.max(25, r / 2)) || top[0];
         return (this.cache[key] = best);
       }
-      throw new Error('no imagery within 500 m');
+      throw new Error(firstErr ? 'Mapillary: ' + (firstErr.message || firstErr) : 'no imagery within 300 m');
     }
     async show(target) {
       const n = target.imageId ? { id: target.imageId } : await this.nearest(target.lngLat);

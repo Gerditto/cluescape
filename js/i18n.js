@@ -1,0 +1,42 @@
+window.I18N = {
+  hu: {
+    kicker: 'Nyomozós játék valódi utcákon', lede: 'Járja be a helyszínt, vizsgálja meg a nyomokat, hallgassa ki a gyanúsítottakat, és bizonyítsa be, ki a tettes.',
+    play: 'Új nyomozás', cont: 'Folytatás', save: 'Mentés', tokenSum: 'Valódi utcakép bekapcsolása (Mapillary-kulcs)',
+    tokenHelp: 'Ingyenes kulcs: mapillary.com/dashboard/developers → Register application → Client Token. Kulcs nélkül a játék vázlatos, offline nézetben fut.',
+    fine: 'Utcaképek: Mapillary-közreműködők, CC BY-SA. A szereplők, a bolt és a kávézó kitaláltak.',
+    easy: 'Könnyű', normal: 'Normál', hard: 'Nehéz', diffEasy: 'A nyomok jól látszanak, a tippek ingyenesek.', diffNormal: 'Halvány jelölések, a tipp pontlevonással jár.', diffHard: 'A nyomok csak közelről vagy ránagyítva látszanak.',
+    modeDaily: 'Napi rejtély', modeComplex: 'Összetett bűnügy', modeHist: 'Történelmi nyomozás', modeMissing: 'Eltűnések', modeCold: 'Lezáratlan ügyek', soon: 'Hamarosan', playable: 'Játszható',
+    evidence: 'Bizonyítékok', notes: 'Jegyzetek', board: 'Bizonyítéktábla', map: 'Térkép', timeline: 'Idővonal', suspects: 'Szereplők', solve: 'Megoldás', menu: 'Menü',
+    found: 'Új bizonyíték', detail: 'Rejtett részlet', zoomHint: 'Nagyítson rá (görgő, csípés vagy +) – rejtett részlet lehet rajta.', notFound: 'Még nem talált bizonyítékot. Nézzen körül!',
+    talk: 'Beszélgetés', ask: 'Kérdezzen bármit…', send: 'Kérdez', show: 'Bizonyíték felmutatása', chooseEv: 'Melyik bizonyítékot mutatja meg?',
+    enter: 'Belépés', exit: 'Kilépés', back: 'Vissza', goTo: 'Odamegy', youAreHere: 'Itt van', visited: 'bejárva',
+    notesPh: 'Saját jegyzetek – automatikusan mentődnek.', linkMode: 'Összekötés', linkHelp: 'Koppintson két kártyára az összekötéshez. Vonalra koppintva törli.', clearLinks: 'Kötések törlése',
+    claims: 'Állítás', contradiction: 'Ellentmondás feltárva', noContra: 'Még nincs feltárt ellentmondás.', interrogate: 'Kihallgatás',
+    culprit: 'Ki a tettes?', motive: 'Mi az indíték?', weapon: 'Mi volt az eszköz?', time: 'Mikor történt?', keyEv: 'Jelöljön meg 3 döntő bizonyítékot', submit: 'Megoldás beküldése',
+    needMore: 'Válasszon tettest, indítékot, eszközt, időpontot és 3 bizonyítékot.', score: 'Pontszám', correct: 'Helyes', wrong: 'Téves', truth: 'Mi történt valójában',
+    yourName: 'Név a ranglistához', leaderboard: 'Ranglista (ezen az eszközön)', again: 'Újrakezdés', hint: 'Tipp kérése', hintCost: '−5 pont', briefing: 'Az ügy', start: 'Nyomozás indítása',
+    offline: 'Vázlatnézet: valódi utcaképhez adjon meg Mapillary-kulcsot a címlapon.', imgFail: 'Itt nem található utcakép, vázlatnézetre váltottam.', saved: 'Mentve', lang: 'English',
+    newGameQ: 'Biztosan új nyomozást kezd? A jelenlegi állás elvész.', yes: 'Igen', no: 'Mégsem', home: 'Címlap', lookAround: 'Húzza a képet a körbenézéshez, koppintson a jelölésekre.',
+    unknown: 'ismeretlen', time_: 'Idő', none: '—', inRoom: 'Belső tér (vázlat)', edit: 'Elhelyezés', copy: 'Másolás', copied: 'Vágólapra másolva'
+  },
+  en: {
+    kicker: 'A detective game on real streets', lede: 'Walk the scene, examine the clues, interrogate the suspects and prove who did it.',
+    play: 'New investigation', cont: 'Continue', save: 'Save', tokenSum: 'Turn on real street imagery (Mapillary token)',
+    tokenHelp: 'Free token: mapillary.com/dashboard/developers → Register application → Client Token. Without one the game runs in an offline sketch view.',
+    fine: 'Street imagery: Mapillary contributors, CC BY-SA. The characters, shop and café are fictional.',
+    easy: 'Easy', normal: 'Normal', hard: 'Hard', diffEasy: 'Clues are easy to spot, hints are free.', diffNormal: 'Faint markers, hints cost points.', diffHard: 'Clues only show up close or zoomed in.',
+    modeDaily: 'Daily mystery', modeComplex: 'Complex crime', modeHist: 'Historical case', modeMissing: 'Disappearances', modeCold: 'Cold cases', soon: 'Coming soon', playable: 'Playable',
+    evidence: 'Evidence', notes: 'Notes', board: 'Evidence board', map: 'Map', timeline: 'Timeline', suspects: 'People', solve: 'Solve', menu: 'Menu',
+    found: 'New evidence', detail: 'Hidden detail', zoomHint: 'Zoom in (wheel, pinch or +) – there may be a hidden detail.', notFound: 'No evidence yet. Look around!',
+    talk: 'Talk', ask: 'Ask anything…', send: 'Ask', show: 'Show evidence', chooseEv: 'Which evidence do you show?',
+    enter: 'Enter', exit: 'Leave', back: 'Back', goTo: 'Go there', youAreHere: 'You are here', visited: 'visited',
+    notesPh: 'Your own notes – saved automatically.', linkMode: 'Connect', linkHelp: 'Tap two cards to connect them. Tap a line to remove it.', clearLinks: 'Clear links',
+    claims: 'Claim', contradiction: 'Contradiction exposed', noContra: 'No contradiction exposed yet.', interrogate: 'Interrogate',
+    culprit: 'Who did it?', motive: 'What was the motive?', weapon: 'What was the weapon?', time: 'When did it happen?', keyEv: 'Mark 3 decisive pieces of evidence', submit: 'Submit solution',
+    needMore: 'Choose a culprit, motive, weapon, time and 3 pieces of evidence.', score: 'Score', correct: 'Correct', wrong: 'Wrong', truth: 'What really happened',
+    yourName: 'Name for the leaderboard', leaderboard: 'Leaderboard (this device)', again: 'Play again', hint: 'Get a hint', hintCost: '−5 points', briefing: 'The case', start: 'Start investigating',
+    offline: 'Sketch view: enter a Mapillary token on the title screen for real street imagery.', imgFail: 'No street imagery here, switched to the sketch view.', saved: 'Saved', lang: 'Magyar',
+    newGameQ: 'Start a new investigation? Your current progress will be lost.', yes: 'Yes', no: 'Cancel', home: 'Title screen', lookAround: 'Drag to look around, tap the markers.',
+    unknown: 'unknown', time_: 'Time', none: '—', inRoom: 'Interior (sketch)', edit: 'Placement', copy: 'Copy', copied: 'Copied to clipboard'
+  }
+};

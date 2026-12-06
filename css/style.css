@@ -19,6 +19,7 @@ svg{stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-l
 [hidden]{display:none!important}
 
 #stage,#street,#sketch,#overlay,#vignette{position:fixed;inset:0}
+#street{position:fixed!important;inset:0;width:100vw;height:100vh;height:100dvh}
 #sketch canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #overlay{pointer-events:none;z-index:5;overflow:hidden}
 #vignette{pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}

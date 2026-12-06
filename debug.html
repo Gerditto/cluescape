@@ -5,13 +5,13 @@
 <h2 style="font-family:system-ui">ClueScape – Mapillary diagnosztika</h2>
 <p style="font-family:system-ui">Készíts képernyőfotót az egész oldalról (görgess le a végéig), és küldd el.</p>
 <div id="out"></div>
-<script src="js/config.js"></script>
+<script src="js/config.js?v=3"></script>
 <script src="vendor/mapillary.js"></script>
 <script>
 (async () => {
   const out = document.getElementById('out');
   const log = (t, s) => { out.insertAdjacentHTML('beforeend', `<h3>${t}</h3><pre></pre>`); out.lastElementChild.textContent = String(s).slice(0, 700); };
-  const tok = (window.CLUESCAPE_CONFIG || {}).mapillaryToken || '';
+  const tok = new URLSearchParams(location.search).get('token') || (window.CLUESCAPE_CONFIG || {}).mapillaryToken || '';
   log('0. token', tok ? tok.slice(0, 8) + '…' + tok.slice(-4) + ' (hossz ' + tok.length + ')' : 'NINCS');
   log('0b. böngésző', navigator.userAgent);
   const pts = { 'Kazinczy u.': [47.4972, 19.0630], 'Deák tér': [47.4979, 19.0540] };
